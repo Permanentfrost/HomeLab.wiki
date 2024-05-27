@@ -45,6 +45,73 @@ sudo systemctl disable bluetooth
 
 ##### Backup Management
 
+###### General Mounting Knowledge
+
+Before you proceed with any Backup/External-Drive related task it essential to know how to mount, format and use drives via the command line. The general steps outlined follow the procedure of creating a partition, formating the drive, setting up the mount points and then actually using it in the following sub-chapters (backups etc.). 
+
+First, get an overview of the actual drives. Do this with the command `sudo lshw -C disk` lshw=Hardware-Listener Class "Disk". Take note of the `logical name`. In my case this is ` /dev/mmcblk0`. This is used throughout the whole mounting,formating, partinioning and using process.
+
+
+**Command Line Partitioning**  
+
+We will use the tool `parted` for this purpose. 
+
+Start parted with `sudo parted LOGICAL NAME`
+
+create a new disklabel `(parted) mklabel gpt` --> Note GPT here means GPT (GUID Partition Table) which allows certain functionalities that standard MBR would not (large, multiple partitions). 
+
+Then we need to set the default unit on this drive to either Terrabyte or Gigabyte `(parted) unit TB`
+
+Create one partition occupying all the space from 0 to 2 terrabytes with command `parted LOGICALNAME unit TB mkpart primary ext4 0 2`
+
+Breakdown: 
+
+```
+Starts the parted utility on the specified disk (/dev/sdX).
+Sets the unit to terabytes (TB) for all subsequent operations within this parted session.
+Creates a primary partition intended for the ext4 file system.
+The new partition starts at 0 TB (the very beginning of the disk).
+The partition ends at 2 TB, making it a 2 terabyte partition.
+```
+
+Check, verify and then quit `parted` with `(parted) print` followed by `(parted) quit`
+
+*Alternatively you can use `fdisk`* 
+
+Start with `sudo fdisk LOGICALNAME`. a selection will appear. choose `n`= add a new partition. Then select `p   primary partition (1-4)` then enter 1 (will be the only partition) 
+
+
+**Command Line Formatting**  
+
+ASSUMPTION: `LOGICALNAME = /dev/sdb1`
+
+`sudo mkfs -t ext4 /dev/sdb1`  Note: ext4 is ubuntu/debians standard filesystem. 
+`sudo mkfs -t fat32 /dev/sdb1` Note: use this for interoperability with windows. 
+
+
+**Mounting the Drive**  
+
+> [!IMPORTANT]
+> Create a mount point before mounting!
+
+**After (!)** partitioning and formatting choose a mount point. This will be the location from which the drive is accessed. Ubuntu Default is "/media". Ubuntu suggests using "/media/mynewdrive"
+
+Create the directory with `sudo mkdir /media/mynewdrive`
+
+Now to set up automatic mount at boot edit the `fstab`file (file systems table -> lists the filesystems and directories)
+
+Use the command `sudo nano -Bw /etc/fstab`
+
+> [!WARNING]
+> Always use `-Bw`. This will create a file backup. 
+
+Add this line to the end (for ext4 file system) `/dev/sdb1    /media/mynewdrive   ext4    defaults     0        2`
+
+Add this line to the end (for fat32 file system): `/dev/sdb1    /media/mynewdrive   vfat    defaults     0        2`
+
+After you are done, simply reboot for the changes to take effect. 
+
+
 ###### Bootable SD Backup
 
 You can backup directly from the running RasPi onto a SD Card and then boot from there in case the other one fails. 
@@ -223,6 +290,22 @@ Process for setup:
 
 *To be completed...*
 
+##### Encrypted / Secure file transfer via SSH
+
+You will occasionally transfer data, via machines. For this you can use Secure Copy Protocol (SCP) which opens an encrypted tunnel and then copies (as in `cp`) the data. 
+
+Syntax is `scp + source + target` so assuming you have the SSH Keys set up already an example would be: 
+
+`scp user@123.123.123.123:/path/to/myfile.txt /home/user/Downloads/` 
+
+
+
+> [!WARNING]
+> Avoid FTP protocol at all costs: see below explanation.  
+
+FTP was not designed with security in mind. It is widely regarded as an insecure protocol because it uses clear-text usernames and passwords for authentication and lacks encryption. Consequently, data transmitted via FTP is susceptible to sniffing, spoofing, and brute force attacks, among other basic attack methods.
+
+
 ##### crontab
 
 crontab allows for planned execution of commands and scripts. 
@@ -250,7 +333,18 @@ The third number = days of the month.
 The fourth number = months.
 The fifth number = days of the week.
 ```
-   
+
+Tip on timestamps and crontab:
+
+For occasions where you will `echo` something with the crontab and you need timestamps you can refer to below commands. 
+
+-YYYY-MM-DD	= `date -I`	
+
+-YYYY-MM-DD_hh:mm:ss	= `date +%F_%T`	
+
+-YYYYMMSShhmmssnnnnnnnnn (nanoseconds) = `date +%Y%m%d%H%M%S%N`
+
+
 #### User Management
 
 ##### User deletion incl. homefolder
